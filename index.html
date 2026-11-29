@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClipForge AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1010;--panel:#151d1b;--muted:#9eaaa5;--green:#39e58a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5faf7;font:16px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif}
+main{max-width:760px;margin:auto;padding:22px 16px 60px}.brand{display:flex;align-items:center;gap:12px;margin:12px 0 28px}.logo{width:42px;height:42px;border-radius:13px;background:var(--green);color:#07130d;display:grid;place-items:center;font-weight:900;font-size:22px}
+h1{font-size:27px;margin:0}p{color:var(--muted);line-height:1.5}.card{background:var(--panel);border:1px solid #26332e;border-radius:20px;padding:18px;margin:14px 0}
+label{display:block;font-weight:650;margin:14px 0 7px}input,textarea,select{width:100%;background:#0e1512;color:white;border:1px solid #34443c;border-radius:12px;padding:13px;font:inherit}textarea{min-height:105px;resize:vertical}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.btn{width:100%;border:0;border-radius:14px;padding:16px;background:var(--green);color:#06150d;font-size:17px;font-weight:800;margin-top:18px}
+.small{font-size:13px;color:var(--muted)}.status{padding:12px;border-radius:12px;background:#0e1512;margin-top:14px;white-space:pre-wrap}.clip{border-top:1px solid #34443c;padding:14px 0}.clip a{color:var(--green);font-weight:700}.pill{display:inline-block;color:#9df5c2;background:#173a29;border-radius:99px;padding:5px 9px;font-size:12px}
+</style></head>
+<body><main>
+<div class="brand"><div class="logo">C</div><div><h1>ClipForge AI</h1><div class="small">Long videos → short-form clips</div></div></div>
+<p>Paste a Dropbox shared-file link or upload a video. Tell the AI what moments to find. Review every clip before publishing.</p>
+<div class="card">
+<label>Dropbox video link</label><input id="url" type="url" placeholder="https://www.dropbox.com/scl/fi/...">
+<div class="small">Use a shared link to one video file, not a folder. The link must allow access.</div>
+<label>Or upload a video file</label><input id="file" type="file" accept="video/*">
+<label>What should AI look for?</label><textarea id="prompt">Find exciting genuine reactions, memorable conversations, funny host moments and interesting card-signing moments. Prioritize Evan Mobley. Do not invent quotes, events or card values.</textarea>
+<div class="grid">
+<div><label>Number of clips</label><input id="count" type="number" min="1" max="20" value="6"></div>
+<div><label>Format</label><select id="vertical"><option value="true">Vertical 9:16</option><option value="false">Landscape</option></select></div>
+<div><label>Shortest (seconds)</label><input id="min" type="number" min="10" max="180" value="25"></div>
+<div><label>Longest (seconds)</label><input id="max" type="number" min="10" max="180" value="45"></div>
+</div>
+<button class="btn" id="go">Find moments & create clips</button>
+<div class="status" id="status">Ready. Your video will be processed on the server where this app is hosted.</div>
+</div>
+<div class="card"><span class="pill">MVP note</span><p class="small">This first version uses speech recognition and transcript-based moment ranking, then cuts clips and burns in subtitles. It does not yet track faces, guarantee viral performance, or publish to social accounts. Keep campaign permission and platform terms in mind.</p></div>
+<script>
+const $=id=>document.getElementById(id);let timer=null;
+function show(s){$("status").textContent=s}
+async function poll(id){
+ if(timer)clearInterval(timer);
+ timer=setInterval(async()=>{
+  try{let r=await fetch('/api/jobs/'+id);let j=await r.json();
+   show('Status: '+j.status+'\\nProgress: '+(j.progress||0)+'%'+(j.error?'\\nError: '+j.error:''));
+   if(j.status==='completed'||j.status==='error'){clearInterval(timer);if(j.clips&&j.clips.length){$("status").innerHTML='Completed. Review each clip before publishing:<br>'+j.clips.map(c=>`<div class="clip"><b>${c.name}</b><br><span class="small">${c.start}s–${c.end}s</span><br><a href="${c.url}" target="_blank">Open / download clip</a><p class="small">${c.text}</p></div>`).join('');}}
+  }catch(e){show('Could not check job status: '+e)}
+ },3000)
+}
+$("go").onclick=async()=>{
+ const f=$("file").files[0],url=$("url").value.trim();
+ if(!f&&!url){show('Paste a Dropbox file link or choose a video file first.');return}
+ const fd=new FormData();fd.append('prompt',$("prompt").value);fd.append('count',$("count").value);fd.append('min_sec',$("min").value);fd.append('max_sec',$("max").value);fd.append('vertical',$("vertical").value);fd.append('dropbox_url',url);if(f)fd.append('video',f);
+ $("go").disabled=true;show('Starting job…');
+ try{let r=await fetch('/api/jobs',{method:'POST',body:fd});let j=await r.json();if(!r.ok)throw new Error(j.detail||'Could not start');show('Job started: '+j.job_id+'\\nKeep this page open while processing.');poll(j.job_id)}
+ catch(e){show('Error: '+e.message)}
+ finally{$("go").disabled=false}
+};
+</script></main></body></html>
