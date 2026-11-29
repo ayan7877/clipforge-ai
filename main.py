@@ -165,7 +165,7 @@ def process_job(job_id, source, prompt, count, min_sec, max_sec, vertical):
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return (APP_DIR / "static" / "index.html").read_text(encoding="utf-8")
+    return (APP_DIR / "index.html").read_text(encoding="utf-8")
 
 @app.post("/api/jobs")
 async def create_job(
